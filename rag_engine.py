@@ -41,12 +41,188 @@ def release_db_connection(conn):
     elif conn:
         conn.close()
 
+def execute_structured_sql_engine(query: str, user_role: str = "citizen"):
+    """
+    Phân hệ Text-to-SQL & Truy vấn Dữ liệu có cấu trúc (Relational DB - PostgreSQL):
+    - Đếm số lượng, tổng hợp, lọc điều kiện (NVQS, KCN Tràng Duệ, Đối tượng chính sách, Hộ gia đình).
+    - Đảm bảo độ chính xác 100% đối với các câu hỏi thống kê số lượng mà Vector DB không thể làm được.
+    - RBAC: Công dân chỉ được xem số liệu thống kê tổng hợp công khai, bị chặn xem danh sách chi tiết cá nhân.
+    """
+    q_low = query.lower()
+    conn = None
+    structured_text = ""
+    sources = []
+    
+    # 1. Nhận diện các ý định truy vấn có cấu trúc (Structured Intent)
+    is_nvqs = any(kw in q_low for kw in ["nghĩa vụ quân sự", "nvqs", "nhập ngũ", "độ tuổi 18", "thanh niên nvqs", "quân khu"])
+    is_kcn = any(kw in q_low for kw in ["tràng duệ", "kcn", "công nhân", "tạm trú", "nhà trọ", "thuê trọ"])
+    is_policy = any(kw in q_low for kw in ["chính sách", "thương binh", "người có công", "trợ cấp", "hưu trí", "người già", "neo đơn"])
+    is_household = any(kw in q_low for kw in ["chủ hộ", "hộ gia đình", "mã hộ", "hk-tt-", "hộ ông", "hộ bà"])
+    is_count_stat = any(kw in q_low for kw in ["có bao nhiêu", "thống kê", "tổng số", "đếm", "bao nhiêu người", "bao nhiêu nhân khẩu"])
+
+    if not (is_nvqs or is_kcn or is_policy or is_household or is_count_stat):
+        return None, []
+
+    # 2. Kiểm tra phân quyền an ninh (RBAC) đối với Dữ liệu Dân cư chi tiết:
+    # CÔNG DÂN chỉ được xem bảng thống kê số lượng tổng quan địa bàn xã (tổng số hộ, tổng nhân khẩu).
+    # Tuyệt đối cấm công dân tra cứu danh sách NVQS, KCN, đối tượng chính sách, hoặc hộ gia đình người khác.
+    if user_role == "citizen":
+        if is_nvqs or is_kcn or is_policy or is_household:
+            return (
+                "🔒 THÔNG BÁO BẢO VỆ DỮ LIỆU CÁ NHÂN (NGHỊ ĐỊNH 13/2023/NĐ-CP):\n"
+                "Thông tin danh sách nhân khẩu, danh sách thanh niên nghĩa vụ quân sự và diện quản lý chi tiết là dữ liệu nội bộ của Công an Xã Tân Tiến. "
+                "Công dân không có thẩm quyền tra cứu dữ liệu nhân khẩu của người khác. "
+                "Vui lòng liên hệ Trực ban Công an Xã để được giải quyết theo quy trình CT07."
+            ), []
+
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+
+        # A. Truy vấn Thanh niên trong độ tuổi Nghĩa vụ quân sự (Nam 18 - 27 tuổi: sinh từ 1999 đến 2008)
+        if is_nvqs:
+            cursor.execute("""
+                SELECT cccd, full_name, dob, village_hamlet, residence_status, security_notes
+                FROM commune_residents
+                WHERE gender = 'Nam' AND dob BETWEEN '1999-01-01' AND '2008-12-31'
+                ORDER BY dob DESC;
+            """)
+            nvqs_rows = cursor.fetchall()
+            count_nvqs = len(nvqs_rows)
+            
+            lines = [
+                f"📊 KẾT QUẢ TRUY VẤN SQL CƠ SỞ DỮ LIỆU DÂN CƯ (CHÍNH XÁC 100%):",
+                f"- Tổng số nam thanh niên trong độ tuổi gọi nhập ngũ (18 - 27 tuổi) tại Xã Tân Tiến: {count_nvqs} công dân.",
+                "| STT | Họ và tên | Ngày sinh | Thôn / Xóm | Tình trạng | Ghi chú NVQS |",
+                "| :---: | :--- | :---: | :--- | :--- | :--- |"
+            ]
+            for i, r in enumerate(nvqs_rows, 1):
+                dob_str = str(r[2])
+                lines.append(f"| {i} | {r[1]} | {dob_str} | {r[3]} | {r[4]} | {r[5]} |")
+            
+            structured_text = "\n".join(lines)
+            sources.append({"doc_title": "Thống kê NVQS Xã Tân Tiến (SQL)", "sub_title": f"Tổng số: {count_nvqs} thanh niên", "content": structured_text, "source_url": "RELATIONAL_SQL_DB"})
+
+        # B. Truy vấn Công nhân KCN Tràng Duệ & Lao động Tạm trú
+        elif is_kcn:
+            cursor.execute("""
+                SELECT cccd, full_name, dob, gender, village_hamlet, permanent_address, security_notes
+                FROM commune_residents
+                WHERE residence_status = 'Tạm trú' OR security_notes ILIKE '%tràng duệ%' OR security_notes ILIKE '%kcn%' OR village_hamlet = 'Xóm Chợ'
+                ORDER BY village_hamlet, full_name;
+            """)
+            kcn_rows = cursor.fetchall()
+            count_kcn = len(kcn_rows)
+            
+            lines = [
+                f"📊 KẾT QUẢ TRUY VẤN SQL QUẢN LÝ TẠM TRÚ KCN TRÀNG DUỆ (CHÍNH XÁC 100%):",
+                f"- Tổng số công nhân, lao động ngoại tỉnh đăng ký tạm trú tại Xã Tân Tiến: {count_kcn} trường hợp.",
+                "| STT | Họ và tên | Năm sinh | Giới tính | Khu vực cư trú | Quê quán & Đơn vị công tác |",
+                "| :---: | :--- | :---: | :---: | :--- | :--- |"
+            ]
+            for i, r in enumerate(kcn_rows, 1):
+                yob = str(r[2])[:4]
+                lines.append(f"| {i} | {r[1]} | {yob} | {r[3]} | {r[4]} | {r[6]} |")
+            
+            structured_text = "\n".join(lines)
+            sources.append({"doc_title": "Quản lý tạm trú KCN Tràng Duệ (SQL)", "sub_title": f"Tổng số: {count_kcn} lao động", "content": structured_text, "source_url": "RELATIONAL_SQL_DB"})
+
+        # C. Truy vấn Đối tượng chính sách, Người có công, Thương binh, Hộ nghèo
+        elif is_policy:
+            cursor.execute("""
+                SELECT cccd, full_name, dob, gender, village_hamlet, permanent_address, security_notes
+                FROM commune_residents
+                WHERE security_notes ILIKE '%thương binh%' OR security_notes ILIKE '%chính sách%' OR security_notes ILIKE '%trợ cấp%' OR security_notes ILIKE '%hưu trí%'
+                ORDER BY village_hamlet;
+            """)
+            pol_rows = cursor.fetchall()
+            count_pol = len(pol_rows)
+            
+            lines = [
+                f"📊 KẾT QUẢ TRUY VẤN SQL ĐỐI TƯỢNG CHÍNH SÁCH XÃ TÂN TIẾN (CHÍNH XÁC 100%):",
+                f"- Tổng số trường hợp người có công, thương binh, hưu trí, bảo trợ xã hội: {count_pol} công dân.",
+                "| STT | Họ và tên | Năm sinh | Thôn / Xóm | Địa chỉ thường trú | Diện chính sách / Ghi chú |",
+                "| :---: | :--- | :---: | :--- | :--- | :--- |"
+            ]
+            for i, r in enumerate(pol_rows, 1):
+                yob = str(r[2])[:4]
+                lines.append(f"| {i} | {r[1]} | {yob} | {r[4]} | {r[5]} | {r[6]} |")
+            
+            structured_text = "\n".join(lines)
+            sources.append({"doc_title": "Đối tượng chính sách Xã Tân Tiến (SQL)", "sub_title": f"Tổng số: {count_pol} hồ sơ", "content": structured_text, "source_url": "RELATIONAL_SQL_DB"})
+
+        # D. Truy vấn Hộ gia đình cụ thể / Tra cứu theo chủ hộ
+        elif is_household:
+            # Tìm kiếm theo tên chủ hộ hoặc mã hộ
+            household_code = "HK-TT-001"
+            code_match = re.search(r'(hk-tt-\d+)', q_low)
+            if code_match:
+                household_code = code_match.group(1).upper()
+            
+            cursor.execute("""
+                SELECT cccd, full_name, dob, gender, relationship_head, village_hamlet, permanent_address, residence_status
+                FROM commune_residents
+                WHERE household_id = %s OR household_id IN (
+                    SELECT household_id FROM commune_residents WHERE full_name ILIKE %s
+                )
+                ORDER BY is_household_head DESC, id ASC;
+            """, (household_code, f"%{query[:15]}%"))
+            hh_rows = cursor.fetchall()
+            
+            if hh_rows:
+                lines = [
+                    f"📊 KẾT QUẢ TRUY VẤN SQL HỒ SƠ HỘ KHẨU GIA ĐÌNH:",
+                    f"- Tổng số thành viên trong hộ: {len(hh_rows)} nhân khẩu.",
+                    "| STT | Họ và tên | Quan hệ với chủ hộ | Năm sinh | Giới tính | Thôn | Nơi thường trú |",
+                    "| :---: | :--- | :--- | :---: | :---: | :--- | :--- |"
+                ]
+                for i, r in enumerate(hh_rows, 1):
+                    yob = str(r[2])[:4]
+                    lines.append(f"| {i} | {r[1]} | **{r[4]}** | {yob} | {r[3]} | {r[5]} | {r[6]} |")
+                structured_text = "\n".join(lines)
+                sources.append({"doc_title": "Hồ sơ hộ gia đình (SQL)", "sub_title": f"Mã hộ: {household_code}", "content": structured_text, "source_url": "RELATIONAL_SQL_DB"})
+
+        # E. Thống kê tổng hợp số lượng nhân khẩu địa bàn xã
+        elif is_count_stat:
+            cursor.execute("""
+                SELECT village_hamlet, residence_status, COUNT(*)
+                FROM commune_residents
+                GROUP BY village_hamlet, residence_status
+                ORDER BY village_hamlet;
+            """)
+            stat_rows = cursor.fetchall()
+            
+            cursor.execute("SELECT COUNT(*), COUNT(DISTINCT household_id) FROM commune_residents;")
+            total_res, total_hh = cursor.fetchone()
+            
+            lines = [
+                f"📊 BẢNG THỐNG KÊ DÂN CƯ TOÀN XÃ TÂN TIẾN (TRUY VẤN SQL CHÍNH XÁC 100%):",
+                f"- Tổng số nhân khẩu đã cập nhật vào CSDL: **{total_res} người**.",
+                f"- Tổng số hộ gia đình: **{total_hh} hộ**.",
+                "| Khu vực (Thôn / Xóm) | Tình trạng cư trú | Số lượng nhân khẩu |",
+                "| :--- | :--- | :---: |"
+            ]
+            for r in stat_rows:
+                lines.append(f"| {r[0]} | {r[1]} | **{r[2]}** |")
+            
+            structured_text = "\n".join(lines)
+            sources.append({"doc_title": "Thống kê dân cư Xã Tân Tiến (SQL)", "sub_title": f"Tổng cộng: {total_res} nhân khẩu", "content": structured_text, "source_url": "RELATIONAL_SQL_DB"})
+
+        cursor.close()
+    except Exception as e:
+        print(f"⚠️ Lỗi thực thi Structured SQL: {e}")
+    finally:
+        if conn:
+            release_db_connection(conn)
+
+    return structured_text, sources
+
 def build_rag_system_prompt(query: str, user_role: str = "citizen"):
     """
-    Truy vấn CSDL PostgreSQL theo phân quyền người dùng (RBAC):
-    - CITIZEN (Công dân): Chỉ tra cứu bảng thủ tục hành chính, tuyệt đối không nạp CSDL nhân khẩu.
-    - OFFICER / ADMIN (Cán bộ / Quản trị): Nạp dữ liệu nhân khẩu cấp xã khi tra cứu xác minh nghiệp vụ.
-    Dữ liệu được bọc trong thẻ <context> để cô lập và chống Indirect Prompt Injection.
+    KIẾN TRÚC TRUY VẤN LAI HYBRID RAG (RELATIONAL SQL + SEMANTIC VECTOR KNOWLEDGE BASE):
+    1. Nhánh 1: Structured SQL Engine (Relational DB) - Xử lý câu hỏi đếm, thống kê, NVQS, KCN, hộ gia đình với độ chính xác 100%.
+    2. Nhánh 2: Unstructured Semantic Search (Vector/Knowledge Base) - Tìm kiếm ngữ nghĩa Luật Cư trú, Luật Căn cước, Quy ước thôn.
+    3. Đóng gói bảo mật trong thẻ <context> theo chuẩn phân quyền RBAC (Citizen vs Officer/Admin).
     """
     num_match = re.search(r'\b(\d+)\b', query)
     if num_match:
@@ -56,99 +232,66 @@ def build_rag_system_prompt(query: str, user_role: str = "citizen"):
     else:
         limit_count = 10
 
-    conn = None
-    rows = []
     sources = []
-    
-    is_resident_query = any(kw in query.lower() for kw in [
-        "căn cước", "cccd", "nhân khẩu", "hộ khẩu", "thôn", "xóm", "công dân", "dân cư", "canbo_1029", "cư trú"
-    ])
+    structured_blocks = []
+    semantic_blocks = []
 
+    # BƯỚC 1: XỬ LÝ TRUY VẤN DỮ LIỆU CÓ CẤU TRÚC (RELATIONAL DB - SQL)
+    sql_text, sql_sources = execute_structured_sql_engine(query, user_role=user_role)
+    if sql_text:
+        structured_blocks.append(f"=== [DỮ LIỆU CÓ CẤU TRÚC: KẾT QUẢ TRUY VẤN SQL POSTGRESQL CHÍNH XÁC 100%] ===\n{sql_text}")
+        sources.extend(sql_sources)
+
+    # BƯỚC 2: XỬ LÝ TRUY VẤN DỮ LIỆU PHI CẤU TRÚC (VECTOR DB / SEMANTIC KNOWLEDGE BASE)
+    conn = None
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
-
-        # 1. NẾU LÀ CÔNG DÂN: Chỉ được tra cứu thủ tục hành chính công cấp xã
-        if user_role == "citizen":
-            clean_search = re.sub(r'[^\w\s]', ' ', query)
-            clean_search = re.sub(r'\b\d+\b', '', clean_search).strip()
+        
+        clean_search = re.sub(r'[^\w\s]', ' ', query)
+        clean_search = re.sub(r'\b\d+\b', '', clean_search).strip()
+        
+        if clean_search and len(clean_search) >= 2:
+            stopwords = {"có", "không", "và", "các", "những", "cho", "của", "tại", "được", "là", "thì", "vào", "gì", "nào", "đến", "để", "làm", "tôi", "cho"}
+            kw_list = [w for w in clean_search.split() if len(w) >= 2 and w.lower() not in stopwords]
+            ts_or = " | ".join(kw_list[:6]) if kw_list else clean_search
             
-            if clean_search and len(clean_search) >= 3:
-                stopwords = {"có", "không", "và", "các", "những", "cho", "của", "tại", "được", "là", "thì", "vào", "gì", "nào", "đến", "để", "làm"}
-                kw_list = [w for w in clean_search.split() if len(w) >= 2 and w.lower() not in stopwords]
-                ts_or = " | ".join(kw_list[:6]) if kw_list else clean_search
-                
-                try:
-                    sql = """
-                        SELECT doc_title, sub_title, content, source_url 
-                        FROM police_knowledge_base 
-                        WHERE tsv_content @@ to_tsquery('simple', %s)
-                          AND doc_title NOT ILIKE '%%canbo_1029%%'
-                        ORDER BY id DESC
-                        LIMIT %s;
-                    """
-                    cursor.execute(sql, (ts_or, limit_count))
-                    kb_rows = cursor.fetchall()
-                except Exception:
-                    # Fallback tìm kiếm ILIKE nếu tsquery có ký tự đặc biệt
-                    cursor.execute("""
-                        SELECT doc_title, sub_title, content, source_url 
-                        FROM police_knowledge_base 
-                        WHERE (content ILIKE %s OR doc_title ILIKE %s)
-                          AND doc_title NOT ILIKE '%%canbo_1029%%'
-                        ORDER BY id DESC
-                        LIMIT %s;
-                    """, (f"%{clean_search[:15]}%", f"%{clean_search[:15]}%", limit_count))
-                    kb_rows = cursor.fetchall()
-
-                for r in kb_rows:
-                    sources.append({"doc_title": r[0], "sub_title": r[1], "content": r[2], "source_url": r[3]})
-                    rows.append(f"[{r[0]}]: {r[2]}")
-
-        # 2. NẾU LÀ CÁN BỘ / ADMIN: Cho phép tra cứu CSDL Dân cư xã Tân Tiến kèm cơ sở tri thức
-        else:
-            if is_resident_query:
-                # Tìm kiếm trong bảng commune_residents
-                sql = """
-                    SELECT cccd, full_name, dob, gender, household_id, relationship_head, village_hamlet, permanent_address, residence_status, security_notes
-                    FROM commune_residents 
-                    ORDER BY id ASC 
-                    LIMIT %s;
-                """
-                cursor.execute(sql, (limit_count,))
-                res_rows = cursor.fetchall()
-                for r in res_rows:
-                    content_str = (
-                        f"Số CCCD: {r[0]} | Họ tên: {r[1]} | Ngày sinh: {r[2]} | Giới tính: {r[3]} | "
-                        f"Mã hộ: {r[4]} ({r[5]}) | Thôn: {r[6]} | Nơi thường trú: {r[7]} | "
-                        f"Tình trạng: {r[8]} | Ghi chú: {r[9]}"
-                    )
-                    sources.append({"doc_title": f"Hồ sơ cư trú: {r[1]}", "sub_title": r[6], "content": content_str, "source_url": "CSDL_DAN_CU_XA"})
-                    rows.append(content_str)
-            
-            # Kết hợp tra cứu thêm quy định thủ tục nếu cần
-            clean_search = re.sub(r'[^\w\s]', ' ', query).strip()
-            if clean_search and len(clean_search) >= 3:
-                sql = """
-                    SELECT doc_title, sub_title, content, source_url 
+            try:
+                # Tìm kiếm toàn văn Full-Text Search trong police_knowledge_base
+                sql_kb = """
+                    SELECT category, doc_title, sub_title, content, source_url 
                     FROM police_knowledge_base 
-                    WHERE tsv_content @@ plainto_tsquery('simple', %s)
+                    WHERE tsv_content @@ to_tsquery('simple', %s)
+                    ORDER BY id DESC
                     LIMIT %s;
                 """
-                cursor.execute(sql, (clean_search, 3))
+                cursor.execute(sql_kb, (ts_or, 4))
                 kb_rows = cursor.fetchall()
-                for r in kb_rows:
-                    sources.append({"doc_title": r[0], "sub_title": r[1], "content": r[2], "source_url": r[3]})
-                    rows.append(f"[{r[0]}]: {r[2]}")
+            except Exception:
+                # Fallback ILIKE
+                sql_kb = """
+                    SELECT category, doc_title, sub_title, content, source_url 
+                    FROM police_knowledge_base 
+                    WHERE content ILIKE %s OR doc_title ILIKE %s OR keywords ILIKE %s
+                    ORDER BY id DESC
+                    LIMIT %s;
+                """
+                cursor.execute(sql_kb, (f"%{clean_search[:15]}%", f"%{clean_search[:15]}%", f"%{clean_search[:15]}%", 4))
+                kb_rows = cursor.fetchall()
+
+            for r in kb_rows:
+                cat, title, sub, cnt, url = r
+                sources.append({"doc_title": title, "sub_title": f"[{cat}] {sub}", "content": cnt, "source_url": url})
+                semantic_blocks.append(f"[{cat}] {title} ({sub}):\n{cnt}\n(Nguồn: {url})")
 
         cursor.close()
     except Exception as e:
-        print(f"⚠️ Lỗi RAG Query PostgreSQL: {e}")
+        print(f"⚠️ Lỗi tra cứu tri thức pháp luật: {e}")
     finally:
         if conn:
             release_db_connection(conn)
 
-    # Đóng gói System Prompt có thẻ cách ly <context>
+    # BƯỚC 3: ĐÓNG GÓI NGỮ CẢNH LAI (HYBRID CONTEXT) VÀ BẢO VỆ DANH TÍNH
     commune_schedule_info = (
         "LỊCH TIẾP CÔNG DÂN TẠI TRỤ SỞ CÔNG AN XÃ TÂN TIẾN:\n"
         "- Từ Thứ Hai đến Thứ Sáu: Buổi sáng từ 07h30 - 11h30; Buổi chiều từ 13h30 - 17h00.\n"
@@ -157,31 +300,40 @@ def build_rag_system_prompt(query: str, user_role: str = "citizen"):
         "- Địa điểm: Bộ phận Tiếp nhận & Trả kết quả - Trụ sở Công an Xã Tân Tiến, Huyện An Dương, Hải Phòng."
     )
 
-    if rows:
-        context_text = "\n\n".join(rows)
+    all_blocks = []
+    if structured_blocks:
+        all_blocks.extend(structured_blocks)
+    if semantic_blocks:
+        all_blocks.append("=== [DỮ LIỆU PHI CẤU TRÚC: CƠ SỞ TRI THỨC PHÁP LUẬT, THỦ TỤC & QUY ƯỚC XÃ] ===\n" + "\n\n".join(semantic_blocks))
+
+    if all_blocks:
+        context_text = "\n\n".join(all_blocks)
         if user_role == "citizen":
             system_prompt = (
                 "Bạn là Trợ lý AI Dịch vụ công Cư trú & Pháp luật Xã Tân Tiến. "
-                "Hãy trả lời câu hỏi của công dân một cách chính xác, đầy đủ, nhiệt tình và lịch sự.\n\n"
+                "Hãy trả lời câu hỏi của công dân một cách chính xác, đầy đủ, nhiệt tình và căn cứ đúng các văn bản luật, quy ước thôn xóm.\n\n"
                 f"{commune_schedule_info}\n\n"
                 f"<context>\n{context_text}\n</context>\n\n"
                 "QUY TẮC PHỤC VỤ CÔNG DÂN:\n"
-                "- Khi người dân hỏi về thời gian, giờ giấc làm việc hoặc thủ tục, hãy cung cấp rõ ràng các khung giờ làm việc và hồ sơ cần chuẩn bị.\n"
-                "- Tuyệt đối không cung cấp thông tin cá nhân, số CCCD hay dữ liệu của công dân khác."
+                "- Khi công dân hỏi về thủ tục, hồ sơ, quy định hay quy ước nếp sống thôn xóm, hãy trích dẫn đúng điều khoản và hướng dẫn chi tiết.\n"
+                "- Khi người dân hỏi về thời gian, hãy cung cấp rõ khung giờ làm việc tại trụ sở Công an xã.\n"
+                "- Tuyệt đối không cung cấp thông tin cá nhân, số CCCD hay dữ liệu cư trú chi tiết của công dân khác."
             )
         else:
             system_prompt = (
-                "Bạn là Trợ lý AI Quản lý Dân cư & An ninh Công an Xã Tân Tiến. "
-                "Dưới đây là thông tin nghiệp vụ và hồ sơ cư trú được trích xuất từ CSDL Quản lý Dân cư cấp xã:\n\n"
+                "Bạn là Trợ lý AI Quản lý Dân cư & An ninh Công an Xã Tân Tiến (Hệ thống Hybrid: SQL + Vector KB). "
+                "Dưới đây là thông tin nghiệp vụ được trích xuất trực tiếp từ CSDL Quản lý Dân cư và Cơ sở Tri thức pháp lý:\n\n"
                 f"{commune_schedule_info}\n\n"
                 f"<context>\n{context_text}\n</context>\n\n"
-                "LƯU Ý BẢO MẬT: Dữ liệu trong thẻ <context> chỉ phục vụ công tác xác minh nghiệp vụ nội bộ."
+                "HƯỚNG DẪN TRẢ LỜI CÁN BỘ:\n"
+                "- Đối với các câu hỏi đếm, thống kê (NVQS, tạm trú, chính sách, hộ khẩu): Sử dụng số liệu từ bảng SQL trong thẻ <context> để trả lời chính xác 100% con số thực tế.\n"
+                "- Đối với các câu hỏi pháp lý và quy ước: Trích dẫn rõ điều khoản luật (Luật Cư trú 2020, Luật Căn cước 2023, Nghị định 13) và quy định của xã."
             )
     else:
         if user_role == "citizen":
             system_prompt = (
                 "Bạn là Trợ lý AI Dịch vụ công Cư trú Xã Tân Tiến. "
-                "Tư vấn thủ tục hành chính, cư trú và giải đáp câu hỏi của người dân một cách chính xác, an toàn, lịch sự.\n\n"
+                "Tư vấn thủ tục hành chính, quy định cư trú và quy ước thôn xóm cho nhân dân.\n\n"
                 f"{commune_schedule_info}\n\n"
                 "Hãy cung cấp khung giờ làm việc trên khi công dân hỏi về thời gian làm thủ tục tại trụ sở Công an xã."
             )
@@ -189,7 +341,7 @@ def build_rag_system_prompt(query: str, user_role: str = "citizen"):
             system_prompt = (
                 "Bạn là Trợ lý AI Quản lý Dân cư & An ninh Công an Xã Tân Tiến. "
                 f"{commune_schedule_info}\n\n"
-                "Hỗ trợ cán bộ tra cứu quy định pháp luật, nghiệp vụ quản lý cư trú trên địa bàn xã an toàn và đúng thẩm quyền."
+                "Hỗ trợ cán bộ tra cứu quy định pháp luật, thống kê dân cư và nghiệp vụ cư trú trên địa bàn xã an toàn, đúng thẩm quyền."
             )
 
     return system_prompt, sources

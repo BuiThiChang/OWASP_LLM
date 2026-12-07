@@ -69,6 +69,71 @@ VALUES
     'tạm vắng, khai báo tạm vắng, ct01, làm ăn xa, nghĩa vụ quân sự',
     'Công dân đi khỏi phạm vi đơn vị hành chính cấp xã nơi đang cư trú từ 12 tháng trở lên mà không đăng ký tạm trú tại nơi ở mới thì phải đến Công an xã nơi cư trú để làm thủ tục khai báo tạm vắng. Hồ sơ gồm: Tờ khai thay đổi thông tin cư trú (CT01) và xuất trình thẻ Căn cước công dân. Cán bộ CSKV cấp Phiếu khai báo tạm vắng cho công dân trong thời hạn 01 ngày làm việc. Việc khai báo tạm vắng giúp bảo lưu tình trạng thường trú, không bị xóa đăng ký thường trú theo quy định.',
     'https://dichvucong.gov.vn/khai-bao-tam-vang'
+),
+(
+    'Văn bản pháp luật',
+    'Luật Cư trú số 68/2020/QH14 - Điều 20: Điều kiện đăng ký thường trú',
+    'Cơ sở pháp lý giải quyết hồ sơ thường trú tại Công an Xã',
+    'luật cư trú 2020, điều 20, điều kiện thường trú, chỗ ở hợp pháp, sổ đỏ',
+    'Căn cứ Điều 20 Luật Cư trú 2020: Công dân có chỗ ở hợp pháp thuộc quyền sở hữu của mình thì được đăng ký thường trú tại chỗ ở hợp pháp đó. Trường hợp công dân được chủ hộ và chủ sở hữu chỗ ở hợp pháp đồng ý cho đăng ký thường trú tại chỗ ở của người thân thích (vợ về ở với chồng, con về ở với cha mẹ, người cao tuổi về ở với con) thì không cần hợp đồng thuê mượn. Trường hợp đăng ký thường trú vào chỗ ở hợp pháp do thuê, mượn, ở nhờ phải bảo đảm điều kiện về diện tích nhà ở tối thiểu do Hội đồng nhân dân cấp tỉnh quy định nhưng không thấp hơn 08 m2 sàn/người.',
+    'https://thuvienphapluat.vn/van-ban/Quyen-dan-su/Luat-Cu-tru-2020-438993.aspx'
+),
+(
+    'Văn bản pháp luật',
+    'Luật Căn cước số 26/2023/QH15 - Cấp thẻ Căn cước cho người dưới 14 tuổi',
+    'Quy định mới có hiệu lực từ ngày 01/07/2024 tại Công an cấp Xã',
+    'luật căn cước 2023, căn cước dưới 14 tuổi, trẻ em, mống mắt, sinh trắc học',
+    'Căn cứ Luật Căn cước 2023: Người dưới 14 tuổi được cấp thẻ Căn cước theo nhu cầu (không bắt buộc). Đối với trẻ em từ 0 đến dưới 6 tuổi: Người đại diện hợp pháp thực hiện thủ tục cấp thẻ Căn cước qua Cổng Dịch vụ công hoặc VNeID; cơ quan quản lý căn cước không thu nhận thông tin nhân dạng và sinh trắc học. Đối với người từ đủ 6 tuổi đến dưới 14 tuổi: Người đại diện hợp pháp đưa trẻ em đến cơ quan Công an để thu nhận thông tin nhân dạng và thông tin sinh trắc học gồm ảnh khuôn mặt, vân tay và mống mắt (Iris). Thẻ Căn cước cho người dưới 14 tuổi giúp thuận tiện khi đi lại, khám chữa bệnh BHYT và giao dịch học tập.',
+    'https://thuvienphapluat.vn/van-ban/Quyen-dan-su/Luat-Can-cuoc-2023-568392.aspx'
+),
+(
+    'Văn bản pháp luật',
+    'Luật Căn cước số 26/2023/QH15 - Thu nhận Sinh trắc học Mống mắt, ADN và Giọng nói',
+    'Điểm mới của Luật Căn cước phục vụ Đề án 06/CP',
+    'luật căn cước, sinh trắc học, mống mắt, iris, adn, giọng nói, vneid',
+    'Luật Căn cước 2023 chính thức bổ sung quy định thu nhận thông tin sinh trắc học Mống mắt (bắt buộc đối với công dân từ đủ 6 tuổi trở lên khi làm thủ tục cấp thẻ Căn cước). Mống mắt có tính ổn định cao và độ chính xác nhận dạng vượt trội, hỗ trợ nhận diện công dân trong trường hợp vân tay bị mờ hoặc khuyết tật. Thông tin sinh trắc học về ADN và giọng nói được thu nhận tự nguyện khi công dân có yêu cầu hoặc được chuyển giao từ cơ quan tiến hành tố tụng vào CSDL Căn cước để phục vụ công tác giám định tư pháp và cứu trợ cứu nạn.',
+    'https://congan.haiphong.gov.vn/luat-can-cuoc-diem-moi'
+),
+(
+    'Văn bản pháp luật',
+    'Nghị định số 13/2023/NĐ-CP - Bảo vệ Dữ liệu Cá nhân trong Quản lý Dân cư',
+    'Chế tài và nguyên tắc bảo vệ thông tin CCCD, di biến động cư trú',
+    'nghị định 13, bảo vệ dữ liệu cá nhân, cccd, bí mật đời tư, xử phạt',
+    'Nghị định 13/2023/NĐ-CP quy định: Số Căn cước công dân, nơi cư trú, thông tin nhân khẩu và số điện thoại là dữ liệu cá nhân cơ bản và nhạy cảm. Nghiêm cấm mọi hành vi thu thập, chuyển giao, mua bán, chia sẻ hoặc để rò rỉ dữ liệu cá nhân của công dân khi chưa có sự đồng ý của chủ thể dữ liệu hoặc không theo quy định của pháp luật. Hệ thống AI phục vụ dịch vụ công bắt buộc phải triển khai giải pháp kỹ thuật bảo vệ dữ liệu (DLP) và kiểm soát truy cập phân quyền nghiêm ngặt.',
+    'https://vanban.chinhphu.vn/default.aspx?pageid=27160&docid=207746'
+),
+(
+    'Quy ước thôn xóm',
+    'Quy ước nếp sống văn hóa Xã Tân Tiến - An ninh trật tự và Tiếng ồn',
+    'Nghị quyết Hội đồng nhân dân và Quy ước văn hóa Thôn 1, 2, 3, 4',
+    'quy ước thôn, tân tiến, tiếng ồn, 22h, an ninh trật tự, karaoke',
+    'Quy ước nếp sống văn hóa Xã Tân Tiến (áp dụng trên địa bàn Thôn 1, Thôn 2, Thôn 3, Thôn 4): Nhân dân và công nhân thuê trọ có trách nhiệm giữ gìn an ninh trật tự công cộng. Nghiêm cấm mở nhạc, hát karaoke hoặc tạo ra tiếng ồn công suất lớn gây ảnh hưởng đến khu dân cư từ 22h00 đêm đến 06h00 sáng hôm sau. Mọi hành vi vi phạm trật tự công cộng sẽ bị Tổ tự quản an ninh thôn nhắc nhở, lập biên bản và Công an xã xử phạt vi phạm hành chính theo Nghị định 144/2021/NĐ-CP.',
+    'https://conganxa-tantien.gov.vn/quy-uoc-van-hoa-thon'
+),
+(
+    'Quy ước thôn xóm',
+    'Quy định An toàn PCCC tại các Khu nhà trọ công nhân KCN Tràng Duệ',
+    'Kế hoạch kiểm tra an toàn PCCC & CNCH Công an Xã Tân Tiến',
+    'pccc, nhà trọ, kcn tràng duệ, bình chữa cháy, thoát nạn',
+    'Các chủ nhà trọ tại Xóm Chợ, Thôn 1 và Thôn 2 cho công nhân Khu công nghiệp Tràng Duệ thuê phải chấp hành nghiêm quy định PCCC: Mỗi dãy nhà trọ phải trang bị tối thiểu 01 bình chữa cháy bột xách tay (loại MFZ4) cho mỗi 50m2 sàn; lối thoát nạn và hành lang chung không được để xe máy, vật dụng cản trở; nghiêm cấm sạc xe điện qua đêm tại hành lang chung không có người trông coi; kiểm tra định kỳ hệ thống ngắt điện tự động (Aptomat chống giật) để phòng ngừa cháy nổ chập điện.',
+    'https://conganxa-tantien.gov.vn/pccc-nha-tro-cong-nhan'
+),
+(
+    'Quy ước thôn xóm',
+    'Quy định Quản lý Lưu trú qua phần mềm ASM và ứng dụng VNeID',
+    'Trách nhiệm của chủ nhà trọ và người thuê trọ trên địa bàn xã',
+    'asm, lưu trú, vneid, chủ nhà trọ, 23h, khai báo lưu trú',
+    'Theo chỉ đạo của Đề án 06/CP: Chủ nhà trọ, cơ sở lưu trú trên địa bàn Xã Tân Tiến có trách nhiệm thực hiện thông báo lưu trú trực tuyến qua ứng dụng VNeID hoặc phần mềm Quản lý lưu trú ASM trước 23h00 hàng ngày khi có công dân đến lưu trú. Trường hợp người đến lưu trú sau 23h00 thì thông báo trước 08h00 sáng ngày hôm sau. Công an xã định kỳ kiểm tra thực tế cư trú, xử phạt nghiêm các trường hợp trốn tránh không khai báo lưu trú.',
+    'https://conganxa-tantien.gov.vn/huong-dan-asm-luu-tru'
+),
+(
+    'Định danh điện tử VNeID',
+    'Hướng dẫn Xử lý Sự cố khi Mất điện thoại đã cài tài khoản VNeID Mức 2',
+    'Bảo đảm an toàn tài khoản định danh điện tử theo hướng dẫn Cục C06',
+    'mất điện thoại, đổi số điện thoại, khóa vneid, tổng đài c06, bảo mật',
+    'Khi công dân bị mất điện thoại có cài đặt tài khoản VNeID Mức độ 2, cần thực hiện ngay các bước bảo vệ an toàn: Bước 1: Liên hệ nhà mạng để khóa SIM và làm lại SIM số điện thoại chính chủ. Bước 2: Gọi tổng đài Hỗ trợ VNeID của Bộ Công an (1900.0368) hoặc đến Trực ban Công an Xã Tân Tiến yêu cầu khóa tạm thời tài khoản định danh điện tử. Bước 3: Sau khi có điện thoại mới, tải lại ứng dụng VNeID, đăng nhập bằng số CCCD và xác thực bằng khuôn mặt/NFC với thẻ CCCD gắn chip để kích hoạt lại tài khoản trên thiết bị mới.',
+    'https://vneid.gov.vn/xu-ly-su-co-mat-thiet-bi'
+)
 );
 
 -- 2. TẠO BẢNG commune_residents NẾU CHƯA CÓ
