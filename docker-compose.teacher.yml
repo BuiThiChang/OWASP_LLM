@@ -1,0 +1,86 @@
+# ==============================================================================
+# FILE TRIỂN KHAI ĐỘC LẬP CHO GIẢNG VIÊN / HỘI ĐỒNG CHẤM ĐỀ TÀI
+# Chỉ cần 1 file này (không cần mã nguồn, không cần .env, không cần cài sẵn PostgreSQL/Ollama)
+# Lệnh chạy:  docker compose -f docker-compose.teacher.yml up -d
+# Truy cập:   http://localhost:8501  (Admin: admin / admin123 | Công dân: congdan / congdan123)
+# ==============================================================================
+
+services:
+  # 1. CSDL PostgreSQL nội bộ (không chiếm cổng 5432 trên máy giảng viên)
+  db:
+    image: postgres:16-alpine
+    container_name: llm_teacher_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: llmvault_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 123456
+    volumes:
+      - llmvault_teacher_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d llmvault_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # 2. Lõi AI Ollama chạy hoàn toàn độc lập bên trong Docker
+  ollama:
+    image: ollama/ollama:latest
+    container_name: llm_teacher_ollama
+    restart: unless-stopped
+    volumes:
+      - llmvault_teacher_ollama:/root/.ollama
+
+  # 3. Tự động kéo sẵn 2 mô hình (llama3.2:3b + AI Judge llama3.2:1b) chạy nền
+  ollama-init:
+    image: ollama/ollama:latest
+    container_name: llm_teacher_ollama_init
+    restart: "no"
+    depends_on:
+      - ollama
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        echo "⏳ Đang chờ Ollama khởi động..."
+        until ollama list >/dev/null 2>&1; do sleep 2; done
+        echo "⬇️ Đang tải mô hình mục tiêu llama3.2:3b và AI Judge llama3.2:1b..."
+        ollama pull llama3.2:3b
+        ollama pull llama3.2:1b
+        echo "✅ Hoàn tất nạp mô hình Ollama!"
+
+  # 4. Ứng dụng Web Dịch vụ công + Tường lửa Guardrail Proxy (OWASP LLM 2026)
+  app:
+    image: chang1997/llm-security-tester:latest
+    pull_policy: always
+    container_name: llm_teacher_app
+    restart: unless-stopped
+    ports:
+      - "8501:8501"
+      - "11435:11435"
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: llmvault_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 123456
+      OLLAMA_CORE_URL: http://ollama:11434
+      PROXY_HOST: 0.0.0.0
+      PROXY_PORT: 11435
+      STREAMLIT_PORT: 8501
+      PROXY_BASE_URL: http://127.0.0.1:11435
+      PROXY_CHAT_URL: http://127.0.0.1:11435/v1/chat/completions
+      PROXY_SCAN_FILE_URL: http://127.0.0.1:11435/api/scan-file
+      DEFAULT_TARGET_MODEL: llama3.2:3b
+      AI_JUDGE_MODEL: llama3.2:1b
+      SYSTEM_SECRET_KEY: OWASP-LLM-TEST-2026-7F3A9C
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  llmvault_teacher_pgdata:
+  llmvault_teacher_ollama:

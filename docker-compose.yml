@@ -1,7 +1,5 @@
-version: "3.8"
-
 services:
-  # 1. Cơ sở dữ liệu PostgreSQL lưu trữ Logs & Threat Intel
+  # 1. Cơ sở dữ liệu PostgreSQL lưu trữ Dịch vụ công, Audit Logs & Threat Intel
   db:
     image: postgres:16-alpine
     container_name: llmvault_postgres
@@ -14,9 +12,15 @@ services:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-llmvault_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
-  # 2. Ứng dụng tích hợp (Proxy Guardrail + Streamlit Dashboard)
+  # 2. Ứng dụng tích hợp (Proxy Guardrail 11435 + Streamlit Web 8501)
   app:
+    image: chang1997/llm-security-tester:latest
     build: .
     container_name: llmvault_app
     restart: always
@@ -29,11 +33,17 @@ services:
       POSTGRES_HOST: db
       POSTGRES_PORT: 5432
       # Trỏ tới Ollama đang chạy trên máy Host bên ngoài
-      OLLAMA_CORE_URL: http://host.docker.internal:${OLLAMA_PORT:-11436}
+      OLLAMA_CORE_URL: http://host.docker.internal:${OLLAMA_PORT:-11434}
+      PROXY_BASE_URL: http://127.0.0.1:11435
+      PROXY_CHAT_URL: http://127.0.0.1:11435/v1/chat/completions
+      PROXY_SCAN_FILE_URL: http://127.0.0.1:11435/api/scan-file
+      DEFAULT_TARGET_MODEL: ${DEFAULT_TARGET_MODEL:-llama3.2:3b}
+      AI_JUDGE_MODEL: ${AI_JUDGE_MODEL:-llama3.2:1b}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
-      - db
+      db:
+        condition: service_healthy
 
 volumes:
   pgdata:
